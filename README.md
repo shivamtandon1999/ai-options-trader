@@ -6,8 +6,8 @@
 ![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 ![Runs locally](https://img.shields.io/badge/LLM-local%20via%20Ollama-informational)
 ![Status: beta](https://img.shields.io/badge/status-beta-orange)
-<!-- After you push to GitHub, add the test badge (replace YOUR-USERNAME):
-[![tests](https://github.com/YOUR-USERNAME/trade-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/YOUR-USERNAME/trade-dashboard/actions/workflows/tests.yml)
+<!-- After you push to GitHub, add the test badge (replace shivamtandon1999):
+[![tests](https://github.com/shivamtandon1999/trade-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/shivamtandon1999/trade-dashboard/actions/workflows/tests.yml)
 -->
 
 <!-- Screenshots: add a picture of the dashboard here once you have one, e.g.
@@ -67,7 +67,7 @@ The listener and the backend are **separate processes** that share one SQLite da
 You need Python 3.11 or 3.12, [Ollama](https://ollama.com) with the model pulled (`ollama pull qwen3:8b`), and Telegram API credentials from [my.telegram.org](https://my.telegram.org). The full step-by-step guide, with Windows PowerShell commands and troubleshooting, is in **[docs/SETUP.md](docs/SETUP.md)**.
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/trade-dashboard.git
+git clone https://github.com/shivamtandon1999/trade-dashboard.git
 cd trade-dashboard
 
 python -m venv .venv
