@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trade Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14171c;
+    --surface: #1c2028;
+    --surface-raised: #242933;
+    --border: #2e3440;
+    --text: #e8e6e0;
+    --text-muted: #8b8f98;
+    --call: #4fa8a0;
+    --call-dim: #2e4c48;
+    --put: #c4665a;
+    --put-dim: #4a3230;
+    --alert: #d4a24c;
+    --modified: #e2933e;
+    --danger: #e05252;
+    --good: #6fbf73;
+    --font-ui: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    overflow: hidden;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .app-title {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--danger);
+    transition: background 0.2s;
+  }
+  .status-dot.connected { background: var(--good); }
+
+  .status-text {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .sound-hint { color: var(--alert); }
+
+  #settings-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  #settings-btn:hover { border-color: var(--text-muted); color: var(--text); }
+
+  /* ---------- Main: signal columns ---------- */
+  #columns-wrap {
+    flex: 1 1 68%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    display: flex;
+    padding: 16px 20px;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .column {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-width: 300px;
+    max-width: 320px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .column-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .column-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface-raised);
+    border-radius: 5px;
+    padding: 2px 6px;
+  }
+
+  .column-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .empty-hint {
+    color: var(--text-muted);
+    font-size: 12.5px;
+    padding: 16px 4px;
+    text-align: center;
+  }
+
+  /* ---------- Trade card ---------- */
+  .card {
+    background: var(--surface-raised);
+    border-radius: 8px;
+    border-left: 3px solid var(--border);
+    padding: 10px 12px;
+    animation: none;
+  }
+  .card.ce { border-left-color: var(--call); }
+  .card.pe { border-left-color: var(--put); }
+
+  .card.flash { animation: flash-in 1.4s ease-out; }
+  @keyframes flash-in {
+    0% { background: var(--surface-raised); }
+    15% { background: rgba(212, 162, 76, 0.18); }
+    100% { background: var(--surface-raised); }
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+
+  .card-symbol {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .type-badge {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .type-badge.ce { color: var(--call); background: var(--call-dim); }
+  .type-badge.pe { color: var(--put); background: var(--put-dim); }
+
+  .card-row {
+    display: flex;
+    gap: 14px;
+    font-size: 12.5px;
+    margin-top: 3px;
+  }
+
+  .field-label {
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+
+  .field-value {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+  .field-value.missing { color: var(--text-muted); }
+  .field-value.triggered { color: var(--danger); }
+  .field-value.modified { color: var(--modified); font-weight: 700; }
+
+  .trigger-note {
+    font-size: 11px;
+    color: var(--danger);
+    margin-top: 4px;
+    font-style: italic;
+  }
+
+  .card-time {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  .modified-flag {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--danger);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+  }
+
+  .modified-detail {
+    display: none;
+    margin-top: 5px;
+    padding: 6px 8px;
+    background: var(--surface);
+    border-radius: 5px;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: pre-line;
+  }
+  .modified-detail.open { display: block; }
+
+  /* ---------- Analysis feed ---------- */
+  #bottom-wrap {
+    flex: 1 1 32%;
+    display: flex;
+    border-top: 1px solid var(--border);
+    min-height: 0;
+  }
+
+  #analysis-wrap {
+    flex: 1 1 60%;
+    padding: 12px 20px;
+    overflow-y: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  /* ---------- Alerts feed (notify-only groups) ---------- */
+  #alerts-wrap {
+    display: none;            /* shown only when at least one enabled ALERT group exists */
+    flex: 1 1 40%;
+    border-left: 1px solid var(--border);
+    padding: 12px 20px;
+    overflow-y: auto;
+    min-height: 0;
+    min-width: 0;
+  }
+  #alerts-wrap.visible { display: block; }
+
+  .alert-entry {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--alert);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+  }
+  .alert-entry.flash { animation: flash-in 1.4s ease-out; }
+
+  .alert-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .media-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--alert);
+    background: rgba(212, 162, 76, 0.12);
+    border-radius: 5px;
+    padding: 1px 6px;
+    margin-left: 8px;
+  }
+
+  .alert-text {
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .alert-text.no-caption { color: var(--text-muted); }
+
+  .analysis-heading {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .analysis-entry {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+  }
+
+  .analysis-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .group-tag {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .analysis-text {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .change-line {
+    margin-top: 6px;
+    font-size: 12px;
+    padding-left: 10px;
+    border-left: 2px solid var(--border);
+  }
+  .change-line.changed { border-left-color: var(--alert); color: var(--alert); }
+  .change-line.unchanged { border-left-color: var(--text-muted); color: var(--text-muted); }
+
+  .embedded-trade {
+    margin-top: 8px;
+    background: var(--call-dim);
+    border: 1px solid var(--call);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .embedded-trade .label {
+    font-size: 10.5px;
+    color: var(--call);
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .embedded-trade .details {
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  /* ---------- Settings modal ---------- */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+  #overlay.open { display: flex; }
+
+  #settings-modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 700px;
+    max-width: 94vw;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-header h2 { font-size: 15px; margin: 0; }
+  .modal-close { cursor: pointer; color: var(--text-muted); background: none; border: none; font-size: 18px; }
+
+  .modal-body {
+    padding: 16px 20px;
+    overflow-y: auto;
+  }
+
+  .group-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .group-row:last-child { border-bottom: none; }
+
+  .group-row .name {
+    flex: 1;
+    font-size: 13px;
+  }
+  .group-row .gid {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  select, input[type="text"], input[type="number"], input[type="password"] {
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+  }
+
+  .toggle-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .toggle-btn.on { color: var(--good); border-color: var(--good); }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 4px;
+  }
+
+  .add-group-bar {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .add-group-bar .hint { font-size: 12px; color: var(--text-muted); }
+  .settings-note { font-size: 12.5px; color: var(--good); margin-top: 10px; min-height: 16px; }
+
+  .danger-zone {
+    margin-top: 20px;
+    padding: 14px 16px;
+    border: 1px solid var(--put-dim);
+    border-radius: 8px;
+  }
+  .danger-zone h3 { margin: 0 0 6px; font-size: 13px; color: var(--put); }
+  .danger-zone p { margin: 0 0 10px; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+  .danger-btn {
+    background: none;
+    border: 1px solid var(--put);
+    color: var(--put);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .danger-btn:hover:not(:disabled) { background: var(--put); color: var(--bg); }
+  .danger-btn:disabled { opacity: 0.35; cursor: default; }
+  #reset-confirm { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--put-dim); }
+  #reset-confirm.open { display: block; }
+  #reset-confirm label { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; margin-bottom: 10px; }
+  #reset-confirm .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #reset-confirm input[type="text"] { width: 190px; }
+  #reset-error { color: var(--danger); font-size: 12.5px; margin-top: 8px; min-height: 16px; }
+
+  .primary-btn {
+    background: var(--call);
+    color: var(--bg);
+    border: none;
+    border-radius: 6px;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .primary-btn:disabled { opacity: 0.4; cursor: default; }
+  .ghost-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .ghost-btn:hover { border-color: var(--text-muted); }
+  .link-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+  }
+  .preview-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .preview-btn:hover { color: var(--text); border-color: var(--text-muted); }
+  .sound-select { max-width: 150px; }
+  .group-row .controls { display: flex; align-items: center; gap: 6px; }
+
+  /* ---------- Add new group window ---------- */
+  #picker-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  #picker-overlay.open { display: flex; }
+
+  #picker-window {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: min(1100px, 95vw);
+    height: min(740px, 92vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #picker-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .pk-view { display: none; flex: 1; min-height: 0; }
+  .pk-view.active { display: flex; flex-direction: column; }
+
+  .pk-center {
+    margin: auto;
+    width: 380px;
+    max-width: 90%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pk-center h3 { margin: 0; font-size: 15px; }
+  .pk-center p { margin: 0; font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
+  .pk-center input { width: 100%; padding: 8px 10px; font-size: 14px; }
+  .pk-center .row { display: flex; gap: 8px; align-items: center; }
+  .pk-error { color: var(--danger); font-size: 12.5px; min-height: 18px; }
+
+  .pk-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .pk-toolbar .spacer { flex: 1; }
+  .pk-toolbar .label { font-size: 12px; color: var(--text-muted); }
+  #pk-search { width: 220px; }
+
+  .pk-table-wrap { flex: 1; overflow: auto; min-height: 0; }
+  table.pk-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .pk-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+    text-align: left;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .pk-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .pk-table tr.added td { opacity: 0.5; }
+  .pk-table tr.selected td { background: rgba(79, 168, 160, 0.09); }
+  .pk-table .pk-id { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .pk-table .pk-name { max-width: 280px; overflow-wrap: anywhere; }
+  .pk-table .num { text-align: right; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
+  .pk-table td.pk-last { white-space: nowrap; color: var(--text-muted); font-size: 12px; }
+  .pk-table select { padding: 4px 6px; font-size: 12px; }
+  .pk-empty { padding: 40px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+  .pk-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .pk-footer .left { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-muted); }
+  .pk-footer .right { display: flex; align-items: center; gap: 10px; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="header-left">
+      <div class="app-title">Trade Dashboard</div>
+      <div class="status-dot" id="status-dot"></div>
+      <div class="status-text" id="status-text">Connecting…</div>
+      <div class="status-text sound-hint" id="sound-hint" style="display:none">Sound is off until you click anywhere in this window</div>
+    </div>
+    <button id="settings-btn" title="Settings">&#9881;</button>
+  </header>
+
+  <div id="columns-wrap"></div>
+
+  <div id="bottom-wrap">
+    <div id="analysis-wrap">
+      <div class="analysis-heading">Analysis</div>
+      <div id="analysis-feed"></div>
+    </div>
+    <div id="alerts-wrap">
+      <div class="analysis-heading">Alerts</div>
+      <div id="alerts-feed"></div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="settings-modal">
+    <div class="modal-header">
+      <h2>Groups</h2>
+      <button class="modal-close" id="modal-close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="groups-list"></div>
+      <div class="add-group-bar">
+        <button class="primary-btn" id="open-picker-btn">Add new group</button>
+        <span class="hint">Log in to Telegram and choose from your chats.</span>
+      </div>
+      <div class="settings-note" id="settings-note"></div>
+
+      <div class="danger-zone">
+        <h3>Clear all data</h3>
+        <p>Deletes every trade, analysis entry, alert, edit history, noise log entry and daily log file, so the
+           dashboard starts from scratch. Your groups are kept, with their alert types, sounds and on/off
+           settings. Telegram logins and config.yaml are not touched.</p>
+        <p>Best done when no messages are arriving: one still being processed could land just after.</p>
+        <button class="danger-btn" id="open-reset-btn">Clear all data…</button>
+        <div id="reset-confirm">
+          <label>
+            <input type="checkbox" id="reset-backup" checked>
+            <span>Save a backup copy first. The database and daily logs go into a <b>backups</b> folder next to the
+              database, so nothing is lost for good. Untick to delete for good.</span>
+          </label>
+          <div class="row">
+            <input type="text" id="reset-text" placeholder="Type RESET to confirm" autocomplete="off">
+            <button class="danger-btn" id="reset-go" disabled>Clear all data</button>
+            <button class="ghost-btn" id="reset-cancel">Cancel</button>
+          </div>
+          <div id="reset-error"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="picker-overlay">
+  <div id="picker-window" role="dialog" aria-labelledby="picker-title">
+    <div class="modal-header">
+      <h2 id="picker-title">Add new group</h2>
+      <button class="modal-close" id="picker-close" title="Close">&times;</button>
+    </div>
+    <div id="picker-body">
+
+      <div class="pk-view" id="pk-loading">
+        <div class="pk-center"><p id="pk-loading-text">Checking your Telegram login…</p></div>
+      </div>
+
+      <div class="pk-view" id="pk-phone">
+        <div class="pk-center">
+          <h3>Log in to Telegram</h3>
+          <p>Enter your phone number with the country code. Telegram will send you a login code. This is a separate login just for browsing your chats, so it shows up as one more device in Telegram under Settings, Devices.</p>
+          <input type="text" id="pk-phone-input" placeholder="+91 98765 43210" autocomplete="off">
+          <div class="pk-error" id="pk-phone-error"></div>
+          <div class="row"><button class="primary-btn" id="pk-send-code">Send code</button></div>
+        </div>
+      </div>
+
+      <div class="pk-view" id="pk-code">
+        <div class="pk-center">
+          <h3>Enter the login code</h3>
+          <p id="pk-code-help"></p>
+          <input type="text" id="pk-code-input" inputmode="numeric" placeholder="12345" autocomplete="off">
+          <div class="pk-error" id="pk-code-error"></div>
+          <div class="row">
+            <button class="primary-btn" id="pk-verify-code">Verify</button>
+            <button class="ghost-btn" id="pk-change-number">Use a different number</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pk-view" id="pk-password">
+        <div class="pk-center">
+          <h3>Two-step verification</h3>
+          <p>Your account has a password set. Enter it to finish logging in.</p>
+          <input type="password" id="pk-password-input" autocomplete="off">
+          <div class="pk-error" id="pk-password-error"></div>
+          <div class="row">
+            <button class="primary-btn" id="pk-verify-password">Verify</button>
+            <button class="ghost-btn" id="pk-password-back">Start over</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pk-view" id="pk-list">
+        <div class="pk-toolbar">
+          <input type="text" id="pk-search" placeholder="Search by name or ID">
+          <select id="pk-filter">
+            <option value="default">Groups, channels, Saved Messages</option>
+            <option value="groups">Groups only</option>
+            <option value="channels">Channels only</option>
+            <option value="private">Private chats and bots</option>
+            <option value="all">Everything</option>
+          </select>
+          <span class="spacer"></span>
+          <span class="label">For selected:</span>
+          <select id="pk-bulk-role">
+            <option value="">Alert type…</option>
+            <option value="SIGNAL">Signal</option>
+            <option value="ANALYSIS">Analysis</option>
+            <option value="BOTH">Both</option>
+            <option value="ALERT">Alert (notify only)</option>
+          </select>
+          <select id="pk-bulk-sound"></select>
+          <button class="ghost-btn" id="pk-bulk-apply">Apply</button>
+        </div>
+        <div class="pk-table-wrap">
+          <table class="pk-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="pk-select-all" title="Select all shown"></th>
+                <th>Name</th>
+                <th>Chat ID</th>
+                <th>Type</th>
+                <th style="text-align:right">Members</th>
+                <th>Last activity</th>
+                <th>Alert type</th>
+                <th>Sound</th>
+              </tr>
+            </thead>
+            <tbody id="pk-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pk-footer">
+          <div class="left">
+            <span id="pk-account"></span>
+            <button class="link-btn" id="pk-refresh">Refresh list</button>
+            <button class="link-btn" id="pk-logout">Log out of Telegram here</button>
+          </div>
+          <div class="right">
+            <span class="pk-error" id="pk-list-error"></span>
+            <span id="pk-selected-count" style="font-size:12px;color:var(--text-muted)">0 selected</span>
+            <button class="ghost-btn" id="pk-cancel">Cancel</button>
+            <button class="primary-btn" id="pk-add" disabled>Add groups</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'http://localhost:8000';
+const WS_URL = 'ws://localhost:8000/ws';
+
+let groups = [];               // [{group_id, group_name, role, enabled}]
+let signalTrades = {};         // group_name -> [trade, ...]
+let analysisEntries = [];      // flat list across all analysis groups, newest first
+let alertMessages = [];        // notify-only groups, newest first; album messages merged into one item
+
+// ---------------- Sound ----------------
+// SOUNDS-BEGIN
+// Every sound is synthesised here with the Web Audio API -- there are no
+// audio files to ship or lose. Each entry's play(ctx, out, t) schedules its
+// notes starting at time t into the node `out` and returns its length in
+// seconds. `loud` marks the harsh, attention-grabbing ones. All gain ramps
+// stay above zero (exponential ramps throw on 0 in real browsers).
+function _tone(ctx, out, o) {
+  const {type = 'sine', freq, t, dur, gain = 0.4, attack = 0.005, release = 0.04, freqEnd = null} = o;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (freqEnd !== null) osc.frequency.linearRampToValueAtTime(freqEnd, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.setValueAtTime(gain, t + Math.max(attack, dur - release));
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  g.connect(out);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+// A struck-bell voice: several sine partials sharing one exponential decay.
+function _ring(ctx, out, o) {
+  const {freq, t, dur, gain = 0.3, partials = [[1, 1]]} = o;
+  partials.forEach(([ratio, amp]) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * ratio, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain * amp, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(out);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  });
+}
+
+const SOUNDS = {
+  classic: {label: 'Classic alert', loud: false, play(ctx, out, t) {
+    [[1046, 0, 0.15], [1318, 0.18, 0.15], [1568, 0.36, 0.25]]
+      .forEach(([f, d, l]) => _tone(ctx, out, {type: 'square', freq: f, t: t + d, dur: l, gain: 0.09}));
+    return 0.65;
+  }},
+
+  chime: {label: 'Soft chime', loud: false, play(ctx, out, t) {
+    _ring(ctx, out, {freq: 784, t, dur: 0.9, gain: 0.2, partials: [[1, 1], [2, 0.3]]});
+    _ring(ctx, out, {freq: 1047, t: t + 0.22, dur: 1.1, gain: 0.2, partials: [[1, 1], [2, 0.3]]});
+    return 1.4;
+  }},
+
+  double_beep: {label: 'Double beep', loud: false, play(ctx, out, t) {
+    [0, 0.2].forEach(d => _tone(ctx, out, {type: 'square', freq: 1000, t: t + d, dur: 0.12, gain: 0.1}));
+    return 0.35;
+  }},
+
+  bell: {label: 'Bell', loud: false, play(ctx, out, t) {
+    const partials = [[1, 1], [2.76, 0.6], [5.4, 0.35], [8.93, 0.2]];
+    [0, 0.55, 1.1].forEach(d => _ring(ctx, out, {freq: 660, t: t + d, dur: 1.8, gain: 0.2, partials}));
+    return 2.9;
+  }},
+
+  alarm_clock: {label: 'Alarm clock', loud: false, play(ctx, out, t) {
+    for (let burst = 0; burst < 3; burst++) {
+      for (let k = 0; k < 4; k++) {
+        _tone(ctx, out, {type: 'square', freq: 2400, t: t + burst * 0.62 + k * 0.1, dur: 0.05, gain: 0.12, attack: 0.002, release: 0.01});
+      }
+    }
+    return 1.8;
+  }},
+
+  fanfare: {label: 'Fanfare', loud: false, play(ctx, out, t) {
+    [[523, 0, 0.14], [659, 0.15, 0.14], [784, 0.3, 0.14], [1047, 0.45, 0.5]]
+      .forEach(([f, d, l]) => _tone(ctx, out, {type: 'triangle', freq: f, t: t + d, dur: l, gain: 0.14}));
+    return 0.95;
+  }},
+
+  // ---- loud, attention-grabbing ----
+  siren: {label: 'Siren', loud: true, play(ctx, out, t) {
+    for (let c = 0; c < 3; c++) {
+      const base = t + c * 1.3;
+      [[650, 1300, 0], [1300, 650, 0.65]].forEach(([from, to, d]) => {
+        _tone(ctx, out, {type: 'sawtooth', freq: from, freqEnd: to, t: base + d, dur: 0.65, gain: 1.0, attack: 0.01, release: 0.01});
+        _tone(ctx, out, {type: 'square', freq: from, freqEnd: to, t: base + d, dur: 0.65, gain: 0.5, attack: 0.01, release: 0.01});
+      });
+    }
+    return 3.9;
+  }},
+
+  air_horn: {label: 'Air horn', loud: true, play(ctx, out, t) {
+    [0, 1.7].forEach(d => {
+      [415, 523, 622].forEach(f => _tone(ctx, out, {type: 'sawtooth', freq: f, t: t + d, dur: 1.4, gain: 0.7, attack: 0.02, release: 0.25}));
+      _tone(ctx, out, {type: 'sawtooth', freq: 207, t: t + d, dur: 1.4, gain: 0.5, attack: 0.02, release: 0.25});
+    });
+    return 3.1;
+  }},
+
+  klaxon: {label: 'Klaxon', loud: true, play(ctx, out, t) {
+    for (let k = 0; k < 3; k++) {
+      const s = t + k * 0.95;
+      _tone(ctx, out, {type: 'sawtooth', freq: 330, freqEnd: 220, t: s, dur: 0.75, gain: 1.0, attack: 0.01, release: 0.05});
+      _tone(ctx, out, {type: 'square', freq: 165, t: s, dur: 0.75, gain: 0.7, attack: 0.01, release: 0.05});
+    }
+    return 2.8;
+  }},
+
+  red_alert: {label: 'Red alert', loud: true, play(ctx, out, t) {
+    for (let k = 0; k < 14; k++) {
+      const f = k % 2 === 0 ? 880 : 587;
+      _tone(ctx, out, {type: 'sawtooth', freq: f, t: t + k * 0.2, dur: 0.18, gain: 1.0, attack: 0.005, release: 0.02});
+      _tone(ctx, out, {type: 'square', freq: f / 2, t: t + k * 0.2, dur: 0.18, gain: 0.6, attack: 0.005, release: 0.02});
+    }
+    return 2.8;
+  }},
+};
+
+const SOUND_ORDER = ['classic', 'chime', 'double_beep', 'bell', 'alarm_clock', 'fanfare', 'siren', 'air_horn', 'klaxon', 'red_alert'];
+
+// The shared output stage: a compressor so stacked loud sounds hit hard
+// without crackling, then a soft limiter (tanh curve) so nothing can exceed
+// full scale and clip, then the speakers. Returns the node to play into.
+function _softClipCurve(n, k) {
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = (Math.tanh(k * x) / Math.tanh(k)) * 0.98;
+  }
+  return c;
+}
+function buildMasterChain(ctx) {
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.setValueAtTime(-10, ctx.currentTime);
+  comp.knee.setValueAtTime(6, ctx.currentTime);
+  comp.ratio.setValueAtTime(8, ctx.currentTime);
+  comp.attack.setValueAtTime(0.002, ctx.currentTime);
+  comp.release.setValueAtTime(0.12, ctx.currentTime);
+  const drive = ctx.createGain();
+  drive.gain.setValueAtTime(0.9, ctx.currentTime);
+  const limiter = ctx.createWaveShaper();
+  limiter.curve = _softClipCurve(2048, 2.2);
+  comp.connect(drive);
+  drive.connect(limiter);
+  limiter.connect(ctx.destination);
+  return comp;
+}
+// SOUNDS-END
+
+// One shared AudioContext (browsers cap how many can exist) with the
+// master output chain built once. It starts suspended until the person
+// clicks or presses a key in the window -- a browser rule, not ours -- so
+// a banner in the header says so instead of letting alerts fail silently.
+let audioCtx = null;
+let masterIn = null;
+
+function getAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    masterIn = buildMasterChain(ctx);   // if this throws, audioCtx stays unset rather than half-built
+    audioCtx = ctx;
+    audioCtx.onstatechange = updateSoundHint;
+  }
+  return audioCtx;
+}
+
+function updateSoundHint() {
+  const el = document.getElementById('sound-hint');
+  if (el) el.style.display = (audioCtx && audioCtx.state !== 'running') ? '' : 'none';
+}
+
+// At startup: create the context and show the banner if the browser is
+// blocking sound. (Calling resume() here would be pointless -- it needs a click.)
+function initAudio() {
+  try { getAudio(); updateSoundHint(); } catch (e) { console.warn('Audio unavailable', e); }
+}
+
+// On any click or key press: this is the user gesture browsers require.
+function unlockAudio() {
+  try {
+    const ctx = getAudio();
+    if (ctx.state === 'suspended') ctx.resume().then(updateSoundHint).catch(() => {});
+    updateSoundHint();
+  } catch (e) { console.warn('Audio unavailable', e); }
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio));
+
+function playSound(id) {
+  if (!id || id === 'none') return;
+  const def = SOUNDS[id] || SOUNDS.classic;
+  try {
+    const ctx = getAudio();
+    if (ctx.state === 'suspended') {
+      // Sound is blocked. Play only if audio resumes promptly (e.g. the
+      // system had paused it); otherwise skip -- never queue, because a
+      // queued alarm would blare late, all at once, on the next click.
+      updateSoundHint();
+      const timeout = new Promise(resolve => setTimeout(() => resolve(false), 300));
+      Promise.race([ctx.resume().then(() => true), timeout]).then(ok => {
+        if (ok) def.play(ctx, masterIn, ctx.currentTime + 0.02);
+        updateSoundHint();
+      }).catch(() => {});
+      return;
+    }
+    def.play(ctx, masterIn, ctx.currentTime + 0.02);
+  } catch (e) {
+    console.warn('Could not play alert sound', e);
+  }
+}
+
+// The sound a given group has been set to ('classic' if the group is unknown).
+function soundForGroup(groupName) {
+  const g = groups.find(x => x.group_name === groupName);
+  return g ? g.sound : 'classic';
+}
+
+function soundOptionsHtml(selected) {
+  const opts = SOUND_ORDER.map(id => {
+    const d = SOUNDS[id];
+    return `<option value="${id}" ${selected === id ? 'selected' : ''}>${d.label}${d.loud ? ' (loud)' : ''}</option>`;
+  });
+  opts.push(`<option value="none" ${selected === 'none' ? 'selected' : ''}>None (silent)</option>`);
+  return opts.join('');
+}
+
+// ---------------- API ----------------
+async function fetchGroups() {
+  const res = await fetch(`${API_BASE}/api/groups`);
+  return res.json();
+}
+async function fetchSignalTrades(groupName) {
+  const res = await fetch(`${API_BASE}/api/signal_trades?group_name=${encodeURIComponent(groupName)}&limit=50`);
+  return res.json();
+}
+async function fetchAnalysisEntries(groupName) {
+  const res = await fetch(`${API_BASE}/api/analysis_entries?group_name=${encodeURIComponent(groupName)}&limit=50`);
+  return res.json();
+}
+async function fetchAlertMessages(groupName) {
+  const res = await fetch(`${API_BASE}/api/alert_messages?group_name=${encodeURIComponent(groupName)}&limit=100`);
+  return res.json();
+}
+
+// ---------------- Rendering: signal columns ----------------
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function isFieldModified(trade, field) {
+  const mf = trade.modified_fields || '';
+  return mf.split(',').includes(field);
+}
+
+function valueHtml(trade, field, value) {
+  const classes = ['field-value'];
+  const missing = value === null || value === undefined || value === '';
+  if (missing) classes.push('missing');
+  if (isFieldModified(trade, field)) {
+    classes.push('modified');           // orange -- takes priority, it's the more recent signal
+  } else if (field === 'entry' && trade.trigger_note) {
+    classes.push('triggered');          // red -- only when not also edited
+  }
+  const display = missing ? '–' : escapeHtml(String(value));
+  return `<span class="${classes.join(' ')}">${display}</span>`;
+}
+
+function renderCard(trade, isNew) {
+  const typeClass = (trade.option_type || '').toLowerCase() === 'pe' ? 'pe' : 'ce';
+
+  const modified = trade.modified_after_post
+    ? `<div class="modified-flag" onclick="this.nextElementSibling.classList.toggle('open')">
+         &#9998; Updated (${trade.modification_count}) -- click for details
+       </div>
+       <div class="modified-detail">${escapeHtml(trade.comments || '')}</div>`
+    : '';
+
+  const time = trade.posted_at ? new Date(trade.posted_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+
+  return `
+    <div class="card ${typeClass} ${isNew ? 'flash' : ''}">
+      <div class="card-top">
+        <span class="card-symbol">${escapeHtml(trade.instrument || '–')} ${trade.strike ?? ''}</span>
+        <span class="type-badge ${typeClass}">${(trade.option_type || '–').toUpperCase()}</span>
+      </div>
+      <div class="card-row">
+        <div><span class="field-label">Entry</span><br>${valueHtml(trade, 'entry', trade.entry)}</div>
+        <div><span class="field-label">SL</span><br>${valueHtml(trade, 'sl', trade.sl)}</div>
+        <div><span class="field-label">Target</span><br>${valueHtml(trade, 'target', trade.target)}</div>
+      </div>
+      ${trade.trigger_note ? `<div class="trigger-note">${escapeHtml(trade.trigger_note)}</div>` : ''}
+      <div class="card-time">${time}</div>
+      ${modified}
+    </div>
+  `;
+}
+
+function renderColumns() {
+  const wrap = document.getElementById('columns-wrap');
+  const signalGroups = groups.filter(g => (g.role === 'SIGNAL' || g.role === 'BOTH') && g.enabled);
+  wrap.innerHTML = signalGroups.map(g => {
+    const trades = signalTrades[g.group_name] || [];
+    const cardsHtml = trades.length
+      ? trades.map(t => renderCard(t, false)).join('')
+      : '<div class="empty-hint">No trades yet</div>';
+    return `
+      <div class="column" data-group="${escapeHtml(g.group_name)}">
+        <div class="column-header">
+          <span>${escapeHtml(g.group_name)}</span>
+          <span class="column-count">${trades.length}</span>
+        </div>
+        <div class="column-body">${cardsHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function prependCard(trade) {
+  const column = document.querySelector(`.column[data-group="${cssEscape(trade.group_name)}"] .column-body`);
+  if (!column) return; // group not visible (disabled, or not yet loaded) -- ignore
+  const emptyHint = column.querySelector('.empty-hint');
+  if (emptyHint) emptyHint.remove();
+  column.insertAdjacentHTML('afterbegin', renderCard(trade, true));
+  const countEl = column.closest('.column').querySelector('.column-count');
+  countEl.textContent = String(parseInt(countEl.textContent || '0', 10) + 1);
+}
+
+function cssEscape(s) {
+  return String(s).replace(/["\\]/g, '\\$&');
+}
+
+// ---------------- Rendering: analysis feed ----------------
+function renderAnalysisEntry(entry) {
+  const changeHtml = entry.change_summary
+    ? `<div class="change-line ${entry.changed ? 'changed' : 'unchanged'}">${escapeHtml(entry.change_summary)}</div>`
+    : '';
+
+  const embeddedHtml = entry.contains_trade_call
+    ? `<div class="embedded-trade">
+         <div class="label">Trade call in this message</div>
+         <div class="details">${escapeHtml(entry.trade_instrument || '')} ${entry.trade_strike ?? ''} ${escapeHtml(entry.trade_option_type || '')}
+           &nbsp;·&nbsp; Entry ${entry.trade_entry ?? '–'} &nbsp;·&nbsp; SL ${entry.trade_sl ?? '–'} &nbsp;·&nbsp; Target ${entry.trade_target ?? '–'}
+         </div>
+       </div>`
+    : '';
+
+  const time = entry.posted_at ? new Date(entry.posted_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+
+  return `
+    <div class="analysis-entry">
+      <div class="analysis-top">
+        <span class="group-tag">${escapeHtml(entry.group_name)}</span>
+        <span>${time}</span>
+      </div>
+      <div class="analysis-text">${escapeHtml(entry.raw_analysis_text)}</div>
+      ${changeHtml}
+      ${embeddedHtml}
+    </div>
+  `;
+}
+
+function renderAnalysisFeed() {
+  const feed = document.getElementById('analysis-feed');
+  feed.innerHTML = analysisEntries.length
+    ? analysisEntries.map(renderAnalysisEntry).join('')
+    : '<div class="empty-hint">No analysis yet</div>';
+}
+
+function prependAnalysisEntry(entry) {
+  analysisEntries.unshift(entry);
+  const feed = document.getElementById('analysis-feed');
+  const emptyHint = feed.querySelector('.empty-hint');
+  if (emptyHint) emptyHint.remove();
+  feed.insertAdjacentHTML('afterbegin', renderAnalysisEntry(entry));
+}
+
+// ---------------- Rendering: alerts (notify-only groups) ----------------
+const MEDIA_LABELS = {
+  text: 'Text', photo: 'Photo', video: 'Video', gif: 'GIF', voice: 'Voice note',
+  video_note: 'Video message', audio: 'Audio', sticker: 'Sticker', document: 'File',
+  poll: 'Poll', contact: 'Contact', location: 'Location', other: 'Message',
+};
+
+// Telegram delivers an album (several images sent together) as separate
+// messages that share one grouped_id. Fold them into a single alert with
+// a count so one album doesn't become five alarms. A caption can sit on
+// any one message of the album, so keep the first non-empty one seen.
+// Returns whether this row was folded into an alert that already existed.
+function addAlertRow(list, row, atFront) {
+  if (row.grouped_id !== null && row.grouped_id !== undefined) {
+    const existing = list.find(x => x.group_name === row.group_name && x.grouped_id === row.grouped_id);
+    if (existing) {
+      existing.count += 1;
+      if (!existing.text && row.text_content) existing.text = row.text_content;
+      return true;
+    }
+  }
+  const item = {
+    id: row.id, group_name: row.group_name, received_at: row.received_at,
+    text: row.text_content || '', media_type: row.media_type || 'other',
+    grouped_id: row.grouped_id, count: 1,
+  };
+  if (atFront) list.unshift(item); else list.push(item);
+  return false;
+}
+
+function renderAlertEntry(item, isNew) {
+  const time = item.received_at ? new Date(item.received_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : '';
+  const label = (MEDIA_LABELS[item.media_type] || 'Message') + (item.count > 1 ? ` ×${item.count}` : '');
+  const body = item.text
+    ? `<div class="alert-text">${escapeHtml(item.text)}</div>`
+    : '<div class="alert-text no-caption">No caption</div>';
+  return `
+    <div class="alert-entry ${isNew ? 'flash' : ''}">
+      <div class="alert-top">
+        <span><span class="group-tag">${escapeHtml(item.group_name)}</span><span class="media-badge">${escapeHtml(label)}</span></span>
+        <span>${time}</span>
+      </div>
+      ${body}
+    </div>
+  `;
+}
+
+function renderAlertsFeed(flashFirst) {
+  const feed = document.getElementById('alerts-feed');
+  feed.innerHTML = alertMessages.length
+    ? alertMessages.map((a, i) => renderAlertEntry(a, flashFirst && i === 0)).join('')
+    : '<div class="empty-hint">No alerts yet</div>';
+}
+
+function handleNewAlert(row) {
+  const merged = addAlertRow(alertMessages, row, true);
+  renderAlertsFeed(!merged);
+  if (!merged) playSound(soundForGroup(row.group_name));   // the rest of an album stays quiet
+}
+
+// ---------------- Refresh after a modification ----------------
+async function refreshGroupData(groupName, role) {
+  if (role === 'SIGNAL') {
+    signalTrades[groupName] = await fetchSignalTrades(groupName);
+    renderColumns();
+  } else {
+    const updated = await fetchAnalysisEntries(groupName);
+    analysisEntries = analysisEntries.filter(e => e.group_name !== groupName).concat(updated);
+    analysisEntries.sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at));
+    renderAnalysisFeed();
+  }
+}
+
+// ---------------- WebSocket ----------------
+let ws = null;
+let reconnectDelay = 1000;
+
+function connectWebSocket() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    setStatus(true);
+    reconnectDelay = 1000;
+  };
+
+  ws.onclose = () => {
+    setStatus(false);
+    setTimeout(connectWebSocket, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 1.5, 15000);
+  };
+
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'new_signal_trade') {
+      const trade = msg.data;
+      signalTrades[trade.group_name] = signalTrades[trade.group_name] || [];
+      signalTrades[trade.group_name].unshift(trade);
+      prependCard(trade);
+      playSound(soundForGroup(trade.group_name));
+    } else if (msg.type === 'new_analysis_entry') {
+      prependAnalysisEntry(msg.data);
+      playSound(soundForGroup(msg.data.group_name));
+    } else if (msg.type === 'new_alert_message') {
+      handleNewAlert(msg.data);
+    } else if (msg.type === 'data_reset') {
+      reloadGroupsAndData();      // everything was cleared: drop what this window is showing
+    } else if (msg.type === 'trade_modified') {
+      const targetTable = msg.data.target_table;
+      // Refresh every group that could plausibly have rows in the
+      // affected table -- SIGNAL/BOTH for signal_trades, ANALYSIS/BOTH
+      // for analysis_entries. Simplest correct approach given trade
+      // volume here is low; avoids tracking which specific group a bare
+      // target_id belongs to on the frontend.
+      const relevantRoles = targetTable === 'signal_trades' ? ['SIGNAL', 'BOTH'] : ['ANALYSIS', 'BOTH'];
+      groups.filter(g => relevantRoles.includes(g.role))
+            .forEach(g => refreshGroupData(g.group_name, targetTable === 'signal_trades' ? 'SIGNAL' : 'ANALYSIS'));
+    }
+  };
+}
+
+function setStatus(connected) {
+  document.getElementById('status-dot').classList.toggle('connected', connected);
+  document.getElementById('status-text').textContent = connected ? 'Live' : 'Reconnecting…';
+}
+
+// ---------------- Settings modal ----------------
+function renderGroupsList() {
+  const list = document.getElementById('groups-list');
+  list.innerHTML = groups.map(g => `
+    <div class="group-row">
+      <div>
+        <div class="name">${escapeHtml(g.group_name)}</div>
+        <div class="gid">${g.group_id}</div>
+      </div>
+      <div class="controls">
+      <select data-gid="${g.group_id}" class="role-select">
+        <option value="SIGNAL" ${g.role === 'SIGNAL' ? 'selected' : ''}>Signal</option>
+        <option value="ANALYSIS" ${g.role === 'ANALYSIS' ? 'selected' : ''}>Analysis</option>
+        <option value="BOTH" ${g.role === 'BOTH' ? 'selected' : ''}>Both</option>
+        <option value="ALERT" ${g.role === 'ALERT' ? 'selected' : ''}>Alert</option>
+      </select>
+      <select data-gid="${g.group_id}" class="sound-select group-sound">${soundOptionsHtml(g.sound)}</select>
+      <button class="preview-btn" data-gid="${g.group_id}" title="Play this sound">Play</button>
+      </div>
+      <button class="toggle-btn ${g.enabled ? 'on' : ''}" data-gid="${g.group_id}" data-enabled="${g.enabled}">
+        ${g.enabled ? 'On' : 'Off'}
+      </button>
+      <button class="del-btn" data-gid="${g.group_id}" data-name="${escapeHtml(g.group_name)}" title="Remove">&#128465;</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.role-select').forEach(el => {
+    el.addEventListener('change', async () => {
+      await fetch(`${API_BASE}/api/groups/${el.dataset.gid}`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({role: el.value}),
+      });
+      await reloadGroupsAndData();
+      renderGroupsList();
+    });
+  });
+
+  list.querySelectorAll('.group-sound').forEach(el => {
+    el.addEventListener('change', async () => {
+      await fetch(`${API_BASE}/api/groups/${el.dataset.gid}`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({sound: el.value}),
+      });
+      const grp = groups.find(x => String(x.group_id) === el.dataset.gid);
+      if (grp) grp.sound = el.value;      // no full reload: keeps the list from flickering
+      playSound(el.value);                 // immediate feedback
+    });
+  });
+
+  list.querySelectorAll('.preview-btn').forEach(el => {
+    el.addEventListener('click', () => {
+      const sel = list.querySelector(`.group-sound[data-gid="${el.dataset.gid}"]`);
+      if (sel) playSound(sel.value);
+    });
+  });
+
+  list.querySelectorAll('.toggle-btn').forEach(el => {
+    el.addEventListener('click', async () => {
+      const nowEnabled = el.dataset.enabled !== 'true';
+      await fetch(`${API_BASE}/api/groups/${el.dataset.gid}`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({enabled: nowEnabled}),
+      });
+      await reloadGroupsAndData();
+      renderGroupsList();
+    });
+  });
+
+  list.querySelectorAll('.del-btn').forEach(el => {
+    el.addEventListener('click', async () => {
+      const confirmed = confirm(`Remove "${el.dataset.name}" from monitoring? This does not delete any trades already logged, only stops watching this group.`);
+      if (!confirmed) return;
+      await fetch(`${API_BASE}/api/groups/${el.dataset.gid}`, {method: 'DELETE'});
+      await reloadGroupsAndData();
+      renderGroupsList();
+    });
+  });
+}
+
+document.getElementById('settings-btn').addEventListener('click', () => {
+  document.getElementById('settings-note').textContent = '';
+  resetBox(false);
+  document.getElementById('overlay').classList.add('open');
+  renderGroupsList();
+});
+document.getElementById('modal-close').addEventListener('click', () => {
+  document.getElementById('overlay').classList.remove('open');
+});
+document.getElementById('overlay').addEventListener('click', (e) => {
+  if (e.target.id === 'overlay') document.getElementById('overlay').classList.remove('open');
+});
+
+// ---------------- Add new group window ----------------
+// Logs in to Telegram (phone, code, optional 2-step password) through the
+// backend's separate picker session, lists every chat, and lets the person
+// tick one or many, choosing an alert type and sound for each, before they
+// are added in one go.
+const pk = {
+  rows: [],              // chats from Telegram: {id, name, type, members, last_activity, added_role}
+  state: {},             // per chat id: {role, sound, touched}
+  selected: new Set(),
+  filter: 'default',
+  search: '',
+};
+
+const PK_FILTERS = {
+  default:  t => ['Group', 'Channel', 'Saved Messages'].includes(t),
+  groups:   t => t === 'Group',
+  channels: t => t === 'Channel',
+  private:  t => ['Private chat', 'Bot', 'Saved Messages'].includes(t),
+  all:      () => true,
+};
+const ROLE_NAMES = {SIGNAL: 'Signal', ANALYSIS: 'Analysis', BOTH: 'Both', ALERT: 'Alert (notify only)'};
+
+// New analysis entries were always silent before per-group sounds existed,
+// so an Analysis group starts silent; everything else starts with Classic.
+function pkDefaultSound(role) { return role === 'ANALYSIS' ? 'none' : 'classic'; }
+
+async function pkApi(path, method = 'GET', body = null) {
+  const opts = {method};
+  if (body !== null) { opts.headers = {'Content-Type': 'application/json'}; opts.body = JSON.stringify(body); }
+  const res = await fetch(`${API_BASE}${path}`, opts);
+  let data = null;
+  try { data = await res.json(); } catch (e) { /* no body */ }
+  if (!res.ok) {
+    const detail = data && data.detail;
+    throw new Error(typeof detail === 'string' ? detail : `Something went wrong (${res.status}). Check what you entered and try again.`);
+  }
+  return data;
+}
+
+function pkShow(view, message) {
+  document.querySelectorAll('.pk-view').forEach(v => v.classList.toggle('active', v.id === `pk-${view}`));
+  if (message) document.getElementById('pk-loading-text').textContent = message;
+  ['pk-phone-error', 'pk-code-error', 'pk-password-error', 'pk-list-error'].forEach(id => { document.getElementById(id).textContent = ''; });
+}
+
+function pkError(id, message) { document.getElementById(id).textContent = message; }
+
+function pkRoute(st) {
+  if (st.state === 'authorized') { pkLoadChats(st); }
+  else if (st.state === 'awaiting_code') { pkShowCodeStep(st.phone, st.delivery); }
+  else if (st.state === 'awaiting_password') { pkShow('password'); document.getElementById('pk-password-input').focus(); }
+  else { pkShow('phone'); document.getElementById('pk-phone-input').focus(); }
+}
+
+function pkShowCodeStep(phone, delivery) {
+  document.getElementById('pk-code-help').textContent =
+    `We sent a login code to ${phone || 'your number'}` + (delivery ? ` via ${delivery}.` : '.');
+  document.getElementById('pk-code-input').value = '';
+  pkShow('code');
+  document.getElementById('pk-code-input').focus();
+}
+
+async function pkOpen() {
+  document.getElementById('picker-overlay').classList.add('open');
+  pkShow('loading', 'Checking your Telegram login…');
+  try {
+    pkRoute(await pkApi('/api/telegram/status'));
+  } catch (e) {
+    pkShow('phone');
+    pkError('pk-phone-error', e.message);
+  }
+}
+
+function pkClose() {
+  document.getElementById('picker-overlay').classList.remove('open');
+}
+
+async function pkLoadChats(account) {
+  pkShow('loading', 'Loading your chats…');
+  try {
+    const rows = await pkApi('/api/telegram/dialogs');
+    pk.rows = rows;
+    pk.selected = new Set();
+    rows.forEach(r => {
+      if (!pk.state[r.id]) pk.state[r.id] = {role: 'SIGNAL', sound: 'classic', touched: false};
+    });
+    if (account) {
+      document.getElementById('pk-account').textContent =
+        `Logged in as ${account.name}${account.phone ? ' (' + account.phone + ')' : ''}`;
+    }
+    pkShow('list');
+    pkRenderTable();
+  } catch (e) {
+    pkShow('phone');
+    pkError('pk-phone-error', e.message);
+  }
+}
+
+function pkVisibleRows() {
+  const q = pk.search.trim().toLowerCase();
+  return pk.rows.filter(r =>
+    PK_FILTERS[pk.filter](r.type) &&
+    (!q || r.name.toLowerCase().includes(q) || String(r.id).includes(q))
+  );
+}
+
+function pkFormatTime(iso) {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  return d.toLocaleDateString([], {day: 'numeric', month: 'short'}) + ', ' +
+         d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+}
+
+function pkRoleOptions(selected) {
+  return Object.entries(ROLE_NAMES).map(([v, label]) =>
+    `<option value="${v}" ${selected === v ? 'selected' : ''}>${label}</option>`).join('');
+}
+
+function pkRenderTable() {
+  const rows = pkVisibleRows();
+  const tbody = document.getElementById('pk-tbody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="pk-empty">No chats match. Try another filter or search.</div></td></tr>`;
+  } else {
+    tbody.innerHTML = rows.map(r => {
+      const added = !!r.added_role;
+      const st = pk.state[r.id];
+      const isSel = pk.selected.has(r.id);
+      const roleCell = added
+        ? `Already added as ${escapeHtml(ROLE_NAMES[r.added_role] || r.added_role)}`
+        : `<select class="pk-role" data-id="${r.id}">${pkRoleOptions(st.role)}</select>`;
+      const soundCell = added
+        ? '–'
+        : `<span style="display:inline-flex;gap:6px;align-items:center">
+             <select class="pk-sound sound-select" data-id="${r.id}">${soundOptionsHtml(st.sound)}</select>
+             <button class="preview-btn pk-play" data-id="${r.id}" title="Play this sound">Play</button>
+           </span>`;
+      return `
+        <tr data-id="${r.id}" class="${added ? 'added' : ''} ${isSel ? 'selected' : ''}">
+          <td><input type="checkbox" class="pk-check" data-id="${r.id}" ${isSel ? 'checked' : ''} ${added ? 'disabled' : ''}></td>
+          <td class="pk-name">${escapeHtml(String(r.name))}</td>
+          <td class="pk-id">${r.id}</td>
+          <td>${escapeHtml(r.type)}</td>
+          <td class="num">${r.members ?? '–'}</td>
+          <td class="pk-last">${pkFormatTime(r.last_activity)}</td>
+          <td>${roleCell}</td>
+          <td>${soundCell}</td>
+        </tr>`;
+    }).join('');
+  }
+  pkUpdateSummary();
+}
+
+function pkUpdateSummary() {
+  const n = pk.selected.size;
+  document.getElementById('pk-selected-count').textContent = `${n} selected`;
+  const addBtn = document.getElementById('pk-add');
+  addBtn.disabled = n === 0;
+  addBtn.textContent = n === 0 ? 'Add groups' : (n === 1 ? 'Add 1 group' : `Add ${n} groups`);
+  const selectable = pkVisibleRows().filter(r => !r.added_role);
+  const all = document.getElementById('pk-select-all');
+  all.checked = selectable.length > 0 && selectable.every(r => pk.selected.has(r.id));
+}
+
+function pkSetSelected(id, on) {
+  if (on) pk.selected.add(id); else pk.selected.delete(id);
+  const tr = document.querySelector(`#pk-tbody tr[data-id="${id}"]`);
+  if (tr) {
+    tr.classList.toggle('selected', on);
+    const cb = tr.querySelector('.pk-check');
+    if (cb) cb.checked = on;
+  }
+}
+
+function pkApplyRole(id, role) {
+  const st = pk.state[id];
+  st.role = role;
+  if (!st.touched) st.sound = pkDefaultSound(role);   // don't override a sound the person chose
+}
+
+document.getElementById('open-picker-btn').addEventListener('click', pkOpen);
+document.getElementById('picker-close').addEventListener('click', pkClose);
+document.getElementById('pk-cancel').addEventListener('click', pkClose);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('picker-overlay').classList.contains('open')) pkClose();
+});
+
+// --- login steps ---
+async function pkSendCode() {
+  const btn = document.getElementById('pk-send-code');
+  btn.disabled = true;
+  pkError('pk-phone-error', '');
+  try {
+    const st = await pkApi('/api/telegram/send_code', 'POST', {phone: document.getElementById('pk-phone-input').value});
+    pkShowCodeStep(st.phone, st.delivery);
+  } catch (e) {
+    pkError('pk-phone-error', e.message);
+  } finally { btn.disabled = false; }
+}
+async function pkVerifyCode() {
+  const btn = document.getElementById('pk-verify-code');
+  btn.disabled = true;
+  pkError('pk-code-error', '');
+  try {
+    const st = await pkApi('/api/telegram/verify_code', 'POST', {code: document.getElementById('pk-code-input').value});
+    pkRoute(st);
+  } catch (e) {
+    pkError('pk-code-error', e.message);
+  } finally { btn.disabled = false; }
+}
+async function pkVerifyPassword() {
+  const btn = document.getElementById('pk-verify-password');
+  btn.disabled = true;
+  pkError('pk-password-error', '');
+  try {
+    const st = await pkApi('/api/telegram/verify_password', 'POST', {password: document.getElementById('pk-password-input').value});
+    document.getElementById('pk-password-input').value = '';
+    pkRoute(st);
+  } catch (e) {
+    pkError('pk-password-error', e.message);
+  } finally { btn.disabled = false; }
+}
+async function pkStartOver() {
+  try { await pkApi('/api/telegram/cancel', 'POST', {}); } catch (e) { /* nothing to cancel */ }
+  document.getElementById('pk-password-input').value = '';
+  pkShow('phone');
+  document.getElementById('pk-phone-input').focus();
+}
+
+document.getElementById('pk-send-code').addEventListener('click', pkSendCode);
+document.getElementById('pk-verify-code').addEventListener('click', pkVerifyCode);
+document.getElementById('pk-verify-password').addEventListener('click', pkVerifyPassword);
+document.getElementById('pk-change-number').addEventListener('click', pkStartOver);
+document.getElementById('pk-password-back').addEventListener('click', pkStartOver);
+[['pk-phone-input', pkSendCode], ['pk-code-input', pkVerifyCode], ['pk-password-input', pkVerifyPassword]].forEach(([id, fn]) => {
+  document.getElementById(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') fn(); });
+});
+
+// --- chat list ---
+document.getElementById('pk-search').addEventListener('input', (e) => { pk.search = e.target.value; pkRenderTable(); });
+document.getElementById('pk-filter').addEventListener('change', (e) => { pk.filter = e.target.value; pkRenderTable(); });
+document.getElementById('pk-refresh').addEventListener('click', () => pkLoadChats(null));
+document.getElementById('pk-logout').addEventListener('click', async () => {
+  if (!confirm('Log out of the Telegram login this window uses? Your monitored groups and the listener are not affected.')) return;
+  try { await pkApi('/api/telegram/logout', 'POST', {}); } catch (e) { /* already gone */ }
+  pk.rows = []; pk.selected = new Set();
+  pkShow('phone');
+});
+
+document.getElementById('pk-select-all').addEventListener('change', (e) => {
+  pkVisibleRows().filter(r => !r.added_role).forEach(r => pkSetSelected(r.id, e.target.checked));
+  pkUpdateSummary();
+});
+
+const pkTbody = document.getElementById('pk-tbody');
+pkTbody.addEventListener('change', (e) => {
+  const t = e.target;
+  const id = parseInt(t.dataset.id, 10);
+  if (t.classList.contains('pk-check')) {
+    pkSetSelected(id, t.checked);
+  } else if (t.classList.contains('pk-role')) {
+    pkApplyRole(id, t.value);
+    const soundSel = t.closest('tr').querySelector('.pk-sound');
+    if (soundSel) soundSel.value = pk.state[id].sound;
+    pkSetSelected(id, true);                     // choosing something for a row means they want it
+  } else if (t.classList.contains('pk-sound')) {
+    pk.state[id].sound = t.value;
+    pk.state[id].touched = true;
+    pkSetSelected(id, true);
+    playSound(t.value);
+  }
+  pkUpdateSummary();
+});
+pkTbody.addEventListener('click', (e) => {
+  const btn = e.target.closest('.pk-play');
+  if (!btn) return;
+  playSound(pk.state[parseInt(btn.dataset.id, 10)].sound);
+});
+
+// "For selected" bar: set alert type and/or sound on every ticked row at once.
+document.getElementById('pk-bulk-sound').innerHTML =
+  `<option value="">Sound…</option>` + soundOptionsHtml(null);
+document.getElementById('pk-bulk-apply').addEventListener('click', () => {
+  const role = document.getElementById('pk-bulk-role').value;
+  const sound = document.getElementById('pk-bulk-sound').value;
+  if (!role && !sound) return;
+  pk.selected.forEach(id => {
+    if (role) pkApplyRole(id, role);
+    if (sound) { pk.state[id].sound = sound; pk.state[id].touched = true; }
+  });
+  pkRenderTable();
+  if (sound) playSound(sound);
+});
+
+document.getElementById('pk-add').addEventListener('click', async () => {
+  const chosen = pk.rows.filter(r => pk.selected.has(r.id) && !r.added_role);
+  if (!chosen.length) return;
+  const btn = document.getElementById('pk-add');
+  btn.disabled = true;
+  try {
+    await pkApi('/api/groups/bulk', 'POST', {
+      groups: chosen.map(r => ({
+        group_id: r.id, group_name: r.name,
+        role: pk.state[r.id].role, sound: pk.state[r.id].sound,
+      })),
+    });
+    pkClose();
+    await reloadGroupsAndData();
+    renderGroupsList();
+    document.getElementById('settings-note').textContent =
+      chosen.length === 1 ? `Added "${chosen[0].name}".` : `Added ${chosen.length} groups.`;
+  } catch (e) {
+    pkError('pk-list-error', e.message);
+    pkUpdateSummary();
+  }
+});
+
+// ---------------- Clear all data ----------------
+// Two deliberate steps (open the confirmation, then type RESET) because it
+// cannot be undone. The backend demands the same word, so nothing else can
+// trigger it by accident.
+function resetBox(open) {
+  document.getElementById('reset-confirm').classList.toggle('open', open);
+  document.getElementById('open-reset-btn').style.display = open ? 'none' : '';
+  document.getElementById('reset-text').value = '';
+  document.getElementById('reset-go').disabled = true;
+  document.getElementById('reset-error').textContent = '';
+  if (open) document.getElementById('reset-text').focus();
+}
+
+document.getElementById('open-reset-btn').addEventListener('click', () => resetBox(true));
+document.getElementById('reset-cancel').addEventListener('click', () => resetBox(false));
+document.getElementById('reset-text').addEventListener('input', (e) => {
+  document.getElementById('reset-go').disabled = e.target.value.trim() !== 'RESET';
+});
+
+async function runReset() {
+  const goBtn = document.getElementById('reset-go');
+  goBtn.disabled = true;
+  document.getElementById('reset-error').textContent = '';
+  try {
+    const r = await pkApi('/api/maintenance/reset', 'POST', {
+      confirm: document.getElementById('reset-text').value.trim(),
+      backup: document.getElementById('reset-backup').checked,
+    });
+    resetBox(false);
+    await reloadGroupsAndData();
+    renderGroupsList();
+    let note = `Cleared ${r.total_rows} ${r.total_rows === 1 ? 'row' : 'rows'}`
+             + (r.log_files_removed ? ` and ${r.log_files_removed} log ${r.log_files_removed === 1 ? 'file' : 'files'}` : '')
+             + `. ${r.groups_kept} ${r.groups_kept === 1 ? 'group' : 'groups'} kept.`;
+    if (r.backup) note += ` Backup saved to ${r.backup.folder}.`;
+    if (r.log_files_failed && r.log_files_failed.length) {
+      note += ` Could not remove ${r.log_files_failed.join(', ')} (close anything using it, then clear again).`;
+    }
+    document.getElementById('settings-note').textContent = note;
+  } catch (e) {
+    document.getElementById('reset-error').textContent = e.message;
+    goBtn.disabled = document.getElementById('reset-text').value.trim() !== 'RESET';
+  }
+}
+document.getElementById('reset-go').addEventListener('click', runReset);
+document.getElementById('reset-text').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !document.getElementById('reset-go').disabled) runReset();
+});
+
+// ---------------- Init ----------------
+async function reloadGroupsAndData() {
+  groups = await fetchGroups();
+  const signalGroups = groups.filter(g => (g.role === 'SIGNAL' || g.role === 'BOTH') && g.enabled);
+  const analysisGroups = groups.filter(g => (g.role === 'ANALYSIS' || g.role === 'BOTH') && g.enabled);
+
+  signalTrades = {};
+  for (const g of signalGroups) {
+    signalTrades[g.group_name] = await fetchSignalTrades(g.group_name);
+  }
+  renderColumns();
+
+  let allAnalysis = [];
+  for (const g of analysisGroups) {
+    allAnalysis = allAnalysis.concat(await fetchAnalysisEntries(g.group_name));
+  }
+  allAnalysis.sort((a, b) => new Date(b.posted_at) - new Date(a.posted_at));
+  analysisEntries = allAnalysis;
+  renderAnalysisFeed();
+
+  const alertGroups = groups.filter(g => g.role === 'ALERT' && g.enabled);
+  document.getElementById('alerts-wrap').classList.toggle('visible', alertGroups.length > 0);
+  let alertRows = [];
+  for (const g of alertGroups) {
+    alertRows = alertRows.concat(await fetchAlertMessages(g.group_name));
+  }
+  alertRows.sort((a, b) => b.id - a.id);          // ids are global, so id desc = newest first
+  alertMessages = [];
+  alertRows.forEach(r => addAlertRow(alertMessages, r, false));
+  renderAlertsFeed(false);
+}
+
+async function init() {
+  initAudio();
+  await reloadGroupsAndData();
+  connectWebSocket();
+}
+
+init();
+</script>
+</body>
+</html>

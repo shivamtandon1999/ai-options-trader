@@ -1,0 +1,11 @@
+.venv/
+config.yaml
+*.session
+*.session-journal
+trades.db
+trades.db-wal
+trades.db-shm
+logs/
+__pycache__/
+test_*.db
+backups/
